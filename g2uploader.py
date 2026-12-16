@@ -5,16 +5,16 @@
 # Original author:  Bill Engelke AB4EJ
 # Grape 1&2 mods:   Bill Blackwell AB1XB
 #
-# This script (G2uploader.py) is run by a cron job once daily at 00:nn UTC, where "nn"
+# This script (g2uploader.py) is run by a cron job once daily at 00:nn UTC, where "nn"
 # is the station node number.
 #
-# The uploader uploads all files in the G2DATA/Sxfer directory to the PSWS repository.
-# It deletes files in the Sxfer directory that were successfully uploaded.
+# The uploader uploads all files in the G2DATA/Sxfer directory to the target PSWS repository.
+# It deletes files in the Sxfer directory that were successfully uploaded, and keeps files that failed to upload.
 #
 # Note:
 # -----
 # The sftp command used in this script requires the PSWS host key to be installed in the user's $HOME/.ssh/known_hosts file.
-# Since the Grape 2 uploader runs under sudo privileges, the key must be installed in the root user's known_hosts file.
+# Since the uploader runs under sudo privileges, the key must be installed in the root user's known_hosts file.
 # The key is also installed in the pi user's known_hosts file for convenience of the pi user.
 # To install the keys, run the following two commands:
 #
@@ -22,7 +22,7 @@
 #   sftp [station-id]@pswsnetwork.eng.ua.edu
 #
 # [station-id] is the value of 'thestationid' in /home/pi/PSWS/Sinfo/uploader.config.
-# When prompted for password, enter the value of 'token_value' in the same file.
+# When prompted for password, enter the 'token_value' in the same file.
 #
 # In each case sftp will respond:
 #
@@ -57,11 +57,14 @@ reconnect_base = 5  # Seconds to wait between retries
 timeout_rules = f"set net:timeout {timeout}; set net:max-retries {max_retries}; set net:reconnect-interval-base {reconnect_base}; "
 timeout_rules += f"set sftp:connect-program \"ssh -a -x -o ConnectTimeout={timeout} -o ConnectionAttempts={max_retries}\"; "
 
+
 def DR_pending():
     return datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M')
 
+
 def log_time():
     return datetime.now().strftime('%Y-%m-%dT%H:%M:%S')
+
 
 def upload_file(source_path, obs, instrumentID, targetDir, triggerPfx):
     if instrumentID != "" and triggerPfx != "":
@@ -90,8 +93,9 @@ def upload_file(source_path, obs, instrumentID, targetDir, triggerPfx):
 
 #    print('Upload command = "' + command + '"', flush=True)
 #    return 0
-    print("Starting upload...", flush=True)
+    print("Starting upload... ", flush=True, end='')
     return os.system(command)
+
 
 def upload_file_set(source_path, template, instrumentID, targetDir, triggerPfx):
     global n_ok
@@ -101,16 +105,17 @@ def upload_file_set(source_path, template, instrumentID, targetDir, triggerPfx):
     for file_path in files:
         file_name = os.path.basename(file_path)
 
-        print("Will attempt to upload observation " + file_name, flush=True)
+        print("Uploading observation " + file_name, flush=True, end=": ")
         scode = upload_file(source_path, file_name, instrumentID, targetDir, triggerPfx)
         if scode == 0:
             n_ok += 1
-            print("Upload succeeded", flush=True)
+            print("succeeded", flush=True)
             # Remove file if upload succeeded
             os.remove(source_path + file_name)
         else:
             n_err += 1
-            print("Upload failed", flush=True)
+            print("FAILED", flush=True)
+
 
 print("Upload started: " + log_time(), flush=True)
 
@@ -160,9 +165,17 @@ if mag_present:
 # Upload logs
 upload_file_set(source_path, "*logs.zip", "", "logs", "")
 
+# Logs that match the old format are not uploaded since they have already been processed, so we can remove them.
+for file_name in os.listdir(source_path):
+    if file_name.endswith(".log.gz") or file_name.endswith(".log"):
+        os.remove(source_path + file_name)
+
 # Print stats
-print("Number of file uploads succeeded: " + str(n_ok) + ", failed: " + str(n_err), flush=True)
+print(f"Uploads attempted: {n_ok + n_err}, succeeded: {n_ok}", flush=True, end='')
 if n_err > 0:
+    print(f", failed: {n_err}", flush=True)
     print("Failed uploads will be tried again tomorrow", flush=True)
+else:
+    print('', flush=True)
 print("Upload ended: " + log_time(), flush=True)
 
