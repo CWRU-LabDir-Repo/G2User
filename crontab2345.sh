@@ -164,4 +164,10 @@ echo "---------------------------------------------"
 ls -l /home/pi/G2DATA/Sxfer/*.zip
 echo
 
+echo "---------------------------------------------"
+echo Backlog data remaining to be uploaded:
+echo "---------------------------------------------"
+echo -n "backlog_first : " && cat /home/pi/PSWS/Sinfo/backlog_first && echo
+echo -n "backlog_last  : " && cat /home/pi/PSWS/Sinfo/backlog_last && echo
+
 echo crontab 23:45 job done
