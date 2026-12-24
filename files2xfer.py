@@ -15,7 +15,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 
-MAX_BACKLOG_COPY = 4        # maximum backlog file sets to copy
+MAX_BACKLOG_COPY = 5        # maximum backlog file sets to copy
 
 
 def log_time():
